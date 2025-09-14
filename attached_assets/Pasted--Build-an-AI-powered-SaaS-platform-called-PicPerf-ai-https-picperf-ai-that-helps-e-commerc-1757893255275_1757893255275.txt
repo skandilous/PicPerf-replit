@@ -1,0 +1,88 @@
+> **Build an AI-powered SaaS platform called [PicPerf.ai](https://picperf.ai)** that helps e-commerce sellers create studio-quality product photos using automated background removal and AI-enhanced backgrounds.
+>
+> I want this built as a production-ready, scalable, monetized SaaS with freemium and paid tiers. The platform should support user accounts, billing, image processing, and an intuitive drag-and-drop UI.
+
+---
+
+### 🧱 MVP Scope
+
+#### ✅ Core Features:
+
+1. **Landing Page (public):**
+
+   * Use the design found at [picperf.ai](https://picperf.ai)
+   * Sections:
+
+     * Hero with logo, tagline, and CTA button
+     * Features section (Background replacement, Marketplace sizing, Social templates)
+     * Pricing table (Free, Pro, Unlimited tiers)
+     * Early Access form (integrate with Mailchimp or Formspree)
+
+2. **User Dashboard (after sign-in):**
+
+   * Upload product images (JPG/PNG)
+   * Automatic background removal
+   * Option to choose from pre-designed AI-generated background templates (e.g. studio white, lifestyle scenes, gradients)
+   * Auto-crop/resize for:
+
+     * Amazon
+     * Etsy
+     * Instagram (story & feed)
+   * Real-time preview and download
+   * Track remaining credits (per month)
+
+3. **Authentication & Billing:**
+
+   * Email/password login (or Google OAuth)
+   * Stripe integration:
+
+     * Free tier: 10 images/month
+     * Pro tier: \$9.99/month for 50 images
+     * Unlimited tier: \$29.99/month with API access
+   * Display credit usage in dashboard
+   * Disable image processing once quota is exceeded (unless on Unlimited)
+
+4. **Admin Panel:**
+
+   * View users, plans, usage stats
+   * Manually grant credits or manage subscriptions
+
+---
+
+### 🧠 AI/ML Requirements
+
+* Integrate an API for image background removal (start with [remove.bg](https://www.remove.bg/api) or [PhotoRoom](https://www.photoroom.com/api/))
+* Modular backend to allow switching to custom U²-Net + Stable Diffusion later
+* (Optional) Generate lifestyle backgrounds with prompts using AI image generation (OpenAI, Replicate, or Hugging Face)
+
+---
+
+### 🌐 Technical Stack Recommendation
+
+You're welcome to use your preferred stack, but here's a suggestion:
+
+* **Front-end:** Next.js or React with TailwindCSS
+* **Back-end:** FastAPI, Supabase or Firebase
+* **Image queue:** Celery/RQ or AWS Lambda if self-hosting AI models
+* **Storage:** AWS S3 or Supabase Storage for processed images
+* **Auth + Billing:** Firebase Auth or Clerk + Stripe
+
+---
+
+### 🔮 Future-Ready Features (optional / phase 2)
+
+* API access for marketplaces (POST an image, return enhanced photo)
+* Affiliate/referral system
+* Zapier/Pabbly integration
+* Shopify app listing
+* Analytics dashboard for users (views/downloads per photo)
+
+---
+
+### 📦 Final Deliverables
+
+* Fully deployed SaaS at [https://picperf.ai](https://picperf.ai)
+* Admin access
+* User management, billing and usage monitoring
+* Support for email onboarding flows
+* Site should be optimized for mobile and SEO
