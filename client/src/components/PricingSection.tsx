@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Check, Zap, Crown, Rocket } from "lucide-react"
+import { Link } from "wouter"
 
 export default function PricingSection() {
   const plans = [
@@ -12,50 +13,48 @@ export default function PricingSection() {
       description: "Perfect for trying out PicPerf.ai",
       icon: Zap,
       features: [
-        "10 images per month",
-        "Background removal",
-        "Basic templates",
-        "Standard quality",
-        "Email support"
+        "3-5 free edits per month",
+        "Watermarked export",
+        "Basic enhancement tools",
+        "Email collection & trust building",
+        "Community support"
       ],
       cta: "Start Free",
       popular: false
     },
     {
-      name: "Pro",
-      price: "$9.99",
+      name: "Starter",
+      price: "$15",
       period: "month",
-      description: "Best for small businesses and creators",
+      description: "Designed for small Etsy & Shopify sellers",
       icon: Crown,
       features: [
-        "50 images per month",
-        "Background removal",
-        "All premium templates",
-        "High quality exports",
-        "Auto-resize for platforms",
-        "Priority email support",
-        "Batch processing"
+        "50-100 image edits per month",
+        "Background replacement & enhancement",
+        "Professional templates",
+        "High-quality exports",
+        "Email support",
+        "Remove watermarks"
       ],
-      cta: "Start Pro Trial",
+      cta: "Start Starter Plan",
       popular: true
     },
     {
-      name: "Unlimited",
-      price: "$29.99",
+      name: "Pro",
+      price: "$49",
       period: "month",
-      description: "For agencies and high-volume sellers",
+      description: "Target Amazon sellers & small agencies",
       icon: Rocket,
       features: [
-        "Unlimited images",
-        "All Pro features",
-        "API access",
-        "White-label option",
-        "Custom backgrounds",
+        "500-1,000 images per month",
+        "Batch editing capabilities",
+        "Custom backgrounds & brand presets",
         "Priority processing",
+        "Advanced AI tools",
         "Dedicated support",
         "Analytics dashboard"
       ],
-      cta: "Start Unlimited",
+      cta: "Start Pro Plan",
       popular: false
     }
   ]
@@ -116,18 +115,33 @@ export default function PricingSection() {
                   ))}
                 </ul>
                 
-                <Button 
-                  className={`w-full ${
-                    plan.popular 
-                      ? 'bg-gradient-to-r from-ai-gradient-start to-ai-gradient-end' 
-                      : ''
-                  }`}
-                  variant={plan.popular ? "default" : "outline"}
-                  size="lg"
-                  data-testid={`button-${plan.name.toLowerCase()}`}
-                >
-                  {plan.cta}
-                </Button>
+                {plan.name === "Free" ? (
+                  <Link href="/process">
+                    <Button 
+                      className="w-full"
+                      variant="outline"
+                      size="lg"
+                      data-testid={`button-${plan.name.toLowerCase()}`}
+                    >
+                      {plan.cta}
+                    </Button>
+                  </Link>
+                ) : (
+                  <Link href={`/subscribe?plan=${plan.name.toLowerCase()}`}>
+                    <Button 
+                      className={`w-full ${
+                        plan.popular 
+                          ? 'bg-gradient-to-r from-ai-gradient-start to-ai-gradient-end' 
+                          : ''
+                      }`}
+                      variant={plan.popular ? "default" : "outline"}
+                      size="lg"
+                      data-testid={`button-${plan.name.toLowerCase()}`}
+                    >
+                      {plan.cta}
+                    </Button>
+                  </Link>
+                )}
               </CardContent>
             </Card>
           ))}
