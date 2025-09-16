@@ -8,6 +8,7 @@ import { insertImageProcessingJobSchema, PRICING_TIERS } from "@shared/schema";
 import path from "path";
 import fs from "fs";
 import Stripe from "stripe";
+import sharp from "sharp";
 
 // Initialize Stripe only if key is available
 const stripe = process.env.STRIPE_SECRET_KEY 
@@ -30,6 +31,58 @@ const upload = multer({
     }
   }
 });
+
+// Premium-only server-side image optimizations
+async function applyPremiumOptimizations(imageBuffer: Buffer, feature: string): Promise<{ buffer: Buffer, mimeType: string }> {
+  const image = sharp(imageBuffer);
+  
+  switch (feature) {
+    case 'platform_template_amazon':
+      // Amazon: Exact 2000x2000px with white background, optimized for marketplace
+      return {
+        buffer: await image
+          .resize(2000, 2000, { 
+            fit: 'contain',
+            background: { r: 255, g: 255, b: 255, alpha: 1 }
+          })
+          .png({ quality: 95, compressionLevel: 6 })
+          .toBuffer(),
+        mimeType: 'png'
+      };
+        
+    case 'platform_template_etsy':
+      // Etsy: 2000x2000px lifestyle optimization with subtle enhancements
+      return {
+        buffer: await image
+          .resize(2000, 2000, { 
+            fit: 'contain',
+            background: { r: 250, g: 248, b: 246, alpha: 1 } // Warm white
+          })
+          .modulate({ saturation: 1.1, brightness: 1.05 }) // Enhance warmth
+          .png({ quality: 92, compressionLevel: 7 })
+          .toBuffer(),
+        mimeType: 'png'
+      };
+        
+    case 'platform_template_instagram':
+      // Instagram: Perfect 1080x1080px square with enhanced vibrancy
+      return {
+        buffer: await image
+          .resize(1080, 1080, { 
+            fit: 'cover',
+            position: 'center'
+          })
+          .modulate({ saturation: 1.15, brightness: 1.02 }) // Instagram vibrancy
+          .sharpen({ sigma: 1.2 }) // Better mobile visibility
+          .jpeg({ quality: 85, mozjpeg: true })
+          .toBuffer(),
+        mimeType: 'jpeg'
+      };
+        
+    default:
+      return { buffer: imageBuffer, mimeType: 'png' }; // No optimization for unknown features
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Set up authentication
@@ -161,13 +214,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'No image file provided' });
       }
 
-      if (!req.body.prompt) {
+      // Define premium templates server-side (hidden from client)
+      const premiumTemplates = {
+        'platform_template_amazon': "Transform this product image for Amazon marketplace. Create a professional, clean product photo optimized for Amazon's requirements: 1) Remove background completely and replace with pure white (#FFFFFF). 2) Ensure product fills 80-85% of frame with centered positioning. 3) Enhance product lighting to show clear details and textures. 4) Optimize image to be exactly 2000x2000 pixels (Amazon's recommended main image size). 5) Ensure high contrast and sharpness for thumbnail visibility. 6) Remove any text, logos, or watermarks. 7) Make sure product edges are crisp and well-defined. Output should be marketplace-ready for Amazon listing.",
+        'platform_template_etsy': "Optimize this product image for Etsy marketplace with a lifestyle aesthetic. Create an artisanal, handcrafted feel: 1) Use a warm, lifestyle background (wood, fabric, natural textures) or clean white. 2) Resize to 2000x2000px for main listing image. 3) Enhance colors to appear warm and inviting. 4) Add subtle shadows or depth for handmade appeal. 5) Ensure product looks authentic and artisanal. 6) Optimize for Etsy's creative, personal marketplace style. 7) Maintain high quality for both desktop and mobile viewing. Perfect for handmade, vintage, or craft items.",
+        'platform_template_instagram': "Create an Instagram-optimized product image with social media appeal. Design for maximum engagement: 1) Format as perfect square 1080x1080px for Instagram feed. 2) Use trendy, Instagram-worthy background (minimalist, aesthetic, on-brand). 3) Enhance colors to be vibrant and eye-catching for mobile screens. 4) Add subtle lifestyle elements or props for context. 5) Ensure product stands out in small feed thumbnails. 6) Optimize contrast and brightness for mobile viewing. 7) Create a scroll-stopping visual that drives engagement. Perfect for Instagram posts, stories, and shopping features."
+      };
+
+      const { feature } = req.body;
+      let prompt = req.body.prompt;
+      
+      // Handle premium features or validate prompt requirement
+      const isPremium = feature && premiumTemplates[feature as keyof typeof premiumTemplates];
+      if (isPremium) {
+        // Premium requests don't need client prompt - server provides it
+        prompt = premiumTemplates[feature as keyof typeof premiumTemplates];
+      } else if (!prompt) {
         return res.status(400).json({ error: 'No prompt provided' });
       }
-
-      const { prompt } = req.body;
+      
       const imageBuffer = req.file.buffer;
       const userId = req.user.claims.sub;
+
+      // Check if using premium template and enforce authorization
+      if (isPremium) {
+        const user = await storage.getUser(userId);
+        if (!user || !user.plan || !['starter', 'pro'].includes(user.plan)) {
+          return res.status(403).json({ 
+            error: 'Premium feature requires Starter or Pro plan.',
+            type: 'premium_required',
+            feature: feature,
+            upgradeUrl: '/subscribe?plan=starter'
+          });
+        }
+      }
 
       // Check usage limits
       // Try to increment usage atomically - this checks limits and increments in one transaction
@@ -202,8 +282,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Process the image in the background
       try {
-        const processedImageBuffer = await processImageWithGemini(imageBuffer, prompt);
-        const processedImageUrl = `data:image/png;base64,${processedImageBuffer.toString('base64')}`;
+        let processedImageBuffer = await processImageWithGemini(imageBuffer, prompt);
+        let mimeType = 'png'; // Default for basic processing
+        
+        // Apply premium-only server-side optimizations
+        if (feature && premiumTemplates[feature as keyof typeof premiumTemplates]) {
+          const result = await applyPremiumOptimizations(processedImageBuffer, feature);
+          processedImageBuffer = result.buffer;
+          mimeType = result.mimeType;
+        } else {
+          // Apply free tier limitations and ensure consistent format
+          const image = sharp(processedImageBuffer);
+          const metadata = await image.metadata();
+          
+          // Always re-encode to PNG for consistent MIME type on free tier
+          if (metadata.width && metadata.height && (metadata.width > 1024 || metadata.height > 1024)) {
+            // Resize and re-encode if too large
+            processedImageBuffer = await image
+              .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
+              .png({ quality: 80 })
+              .toBuffer();
+          } else {
+            // Re-encode to PNG even if size is OK to ensure MIME consistency
+            processedImageBuffer = await image
+              .png({ quality: 85 })
+              .toBuffer();
+          }
+          mimeType = 'png'; // Explicitly set MIME type for free tier
+        }
+        
+        const processedImageUrl = `data:image/${mimeType};base64,${processedImageBuffer.toString('base64')}`;
 
         // Update job with result
         await storage.updateImageProcessingJob(job.id, {

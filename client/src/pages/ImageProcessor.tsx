@@ -8,9 +8,10 @@ import { Progress } from "@/components/ui/progress"
 import { useToast } from "@/hooks/use-toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { queryClient, apiRequest } from "@/lib/queryClient"
-import { Upload, Wand2, Download, ArrowLeft, Sparkles, ImageIcon, Loader2 } from "lucide-react"
+import { Upload, Wand2, Download, ArrowLeft, Sparkles, ImageIcon, Loader2, Lock } from "lucide-react"
 import { Link } from "wouter"
-import type { ImageProcessingJob } from "@shared/schema"
+import { useAuth } from "@/hooks/useAuth"
+import type { ImageProcessingJob, User } from "@shared/schema"
 
 export default function ImageProcessor() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -19,14 +20,46 @@ export default function ImageProcessor() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null)
   const [currentJobId, setCurrentJobId] = useState<string | null>(null)
+  const [selectedFeature, setSelectedFeature] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
+  const { user, isAuthenticated } = useAuth()
+  const typedUser = user as User | undefined
+
+  // Check if user has premium access
+  const hasPremiumAccess = isAuthenticated && typedUser?.plan && ['starter', 'pro'].includes(typedUser.plan)
+
+  const handlePremiumFeatureClick = (templatePrompt: string, featureName: string, featureId: string) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign In Required",
+        description: "Please sign in to access premium features.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (!hasPremiumAccess) {
+      toast({
+        title: `${featureName} is Premium`,
+        description: "Upgrade to Starter or Pro plan to access platform-specific optimization.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setPrompt(templatePrompt)
+    setSelectedFeature(featureId)
+  }
 
   const processingMutation = useMutation({
-    mutationFn: async (data: { file: File; prompt: string }) => {
+    mutationFn: async (data: { file: File; prompt: string; feature?: string }) => {
       const formData = new FormData()
       formData.append("image", data.file)
       formData.append("prompt", data.prompt)
+      if (data.feature) {
+        formData.append("feature", data.feature)
+      }
       
       const response = await fetch("/api/process-image", {
         method: "POST",
@@ -34,7 +67,10 @@ export default function ImageProcessor() {
       })
       
       if (!response.ok) {
-        throw new Error("Failed to process image")
+        const errorData = await response.json()
+        const error = new Error(errorData.error || "Failed to process image")
+        ;(error as any).response = { data: errorData }
+        throw error
       }
       
       return response.json()
@@ -62,6 +98,9 @@ export default function ImageProcessor() {
       } else if (error.response?.data?.type === 'service_unavailable') {
         title = "Service Unavailable"
         description = "The image processing service is temporarily unavailable. Please try again later."
+      } else if (error.response?.data?.type === 'premium_required') {
+        title = "Premium Feature Required"
+        description = "This feature requires a Starter or Pro plan. Upgrade to access platform-specific optimization."
       } else if (error.response?.data?.error) {
         description = error.response.data.error
       }
@@ -142,7 +181,11 @@ export default function ImageProcessor() {
       return
     }
 
-    processingMutation.mutate({ file: selectedFile, prompt: prompt.trim() })
+    processingMutation.mutate({ 
+      file: selectedFile, 
+      prompt: prompt.trim(),
+      feature: selectedFeature || undefined
+    })
   }
 
   const handleBrowseFiles = () => {
@@ -347,6 +390,126 @@ export default function ImageProcessor() {
                     </div>
                   </div>
                 </Card>
+              </div>
+
+              {/* Platform-Specific Templates (Premium) */}
+              <div className="space-y-4 pt-4 border-t">
+                <div>
+                  <h3 className="text-lg font-semibold mb-2">Platform-Specific Optimization</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Auto-resize and optimize for specific marketplace requirements
+                  </p>
+                </div>
+                
+                <div className="grid gap-3">
+                  <Card 
+                    className={`p-4 transition-all border-l-4 border-l-emerald-500 ${
+                      hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
+                    }`}
+                    onClick={() => handlePremiumFeatureClick(
+                      "Amazon marketplace optimization",
+                      "Amazon Marketplace",
+                      "platform_template_amazon"
+                    )}
+                    data-testid="template-amazon"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-yellow-500 flex items-center justify-center flex-shrink-0">
+                        {hasPremiumAccess ? (
+                          <Wand2 className="h-5 w-5 text-white" />
+                        ) : (
+                          <Lock className="h-5 w-5 text-white" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-semibold">Amazon Marketplace</h4>
+                          <Badge variant="secondary" className="text-xs">
+                            {hasPremiumAccess ? 'Premium' : 'Locked'}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {hasPremiumAccess 
+                            ? "2000x2000px, white background, 80-85% product fill, optimized for Amazon's guidelines"
+                            : "Upgrade to Starter or Pro to unlock Amazon marketplace optimization"
+                          }
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Card 
+                    className={`p-4 transition-all border-l-4 border-l-pink-500 ${
+                      hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
+                    }`}
+                    onClick={() => handlePremiumFeatureClick(
+                      "Etsy marketplace optimization",
+                      "Etsy Marketplace",
+                      "platform_template_etsy"
+                    )}
+                    data-testid="template-etsy"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center flex-shrink-0">
+                        {hasPremiumAccess ? (
+                          <Sparkles className="h-5 w-5 text-white" />
+                        ) : (
+                          <Lock className="h-5 w-5 text-white" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-semibold">Etsy Marketplace</h4>
+                          <Badge variant="secondary" className="text-xs">
+                            {hasPremiumAccess ? 'Premium' : 'Locked'}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {hasPremiumAccess 
+                            ? "2000x2000px, lifestyle backgrounds, artisanal aesthetic, warm and inviting feel"
+                            : "Upgrade to Starter or Pro to unlock Etsy marketplace optimization"
+                          }
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Card 
+                    className={`p-4 transition-all border-l-4 border-l-purple-500 ${
+                      hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
+                    }`}
+                    onClick={() => handlePremiumFeatureClick(
+                      "Instagram social optimization",
+                      "Instagram Social",
+                      "platform_template_instagram"
+                    )}
+                    data-testid="template-instagram"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center flex-shrink-0">
+                        {hasPremiumAccess ? (
+                          <ImageIcon className="h-5 w-5 text-white" />
+                        ) : (
+                          <Lock className="h-5 w-5 text-white" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-semibold">Instagram Social</h4>
+                          <Badge variant="secondary" className="text-xs">
+                            {hasPremiumAccess ? 'Premium' : 'Locked'}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {hasPremiumAccess 
+                            ? "1080x1080px, trendy backgrounds, mobile-optimized, high engagement design"
+                            : "Upgrade to Starter or Pro to unlock Instagram optimization"
+                          }
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+                </div>
               </div>
             </div>
 
