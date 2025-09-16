@@ -95,8 +95,17 @@
 - Success confirmations with gentle celebrations
 - Minimal hover effects focusing on functionality
 
+## AI Technology Integration
+**Gemini 2.5 Flash Image (Nano-Banana)** powers our image processing:
+- Background removal and replacement
+- Multi-image composition and blending
+- Style transfer and enhancement
+- Real-time iterative editing with natural language prompts
+- Character consistency across edits
+
 ## Special Considerations
 - Emphasize the "AI magic" through purple accents and smooth transitions
 - Professional e-commerce focus through clean, trustworthy design
 - Premium positioning through generous spacing and quality typography
 - Mobile-first responsive design for on-the-go usage
+- Integration with Google's state-of-the-art image editing capabilities
