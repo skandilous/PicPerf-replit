@@ -17,6 +17,8 @@ export default function ImageProcessor() {
   const [prompt, setPrompt] = useState("")
   const [dragOver, setDragOver] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null)
+  const [currentJobId, setCurrentJobId] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
 
@@ -38,6 +40,11 @@ export default function ImageProcessor() {
       return response.json()
     },
     onSuccess: (data) => {
+      console.log('Processing success:', data)
+      if (data.processedImageUrl) {
+        setProcessedImageUrl(data.processedImageUrl)
+        setCurrentJobId(data.jobId)
+      }
       toast({
         title: "Success!",
         description: "Your image has been processed successfully.",
@@ -146,6 +153,8 @@ export default function ImageProcessor() {
     setSelectedFile(null)
     setPreviewUrl(null)
     setPrompt("")
+    setProcessedImageUrl(null)
+    setCurrentJobId(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
@@ -341,16 +350,55 @@ export default function ImageProcessor() {
               </p>
             </div>
 
-            {/* Results placeholder */}
-            <Card className="p-8 text-center border-dashed">
-              <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                <Download className="h-8 w-8 text-muted-foreground" />
+            {/* Results */}
+            {processedImageUrl ? (
+              <div className="space-y-4">
+                <Card className="overflow-hidden">
+                  <img 
+                    src={processedImageUrl} 
+                    alt="Processed result"
+                    className="w-full h-auto"
+                    data-testid="img-processed-result"
+                  />
+                </Card>
+                <div className="flex gap-3">
+                  <Button 
+                    size="lg" 
+                    className="flex-1"
+                    onClick={() => {
+                      const link = document.createElement('a')
+                      link.href = processedImageUrl
+                      link.download = `processed-${Date.now()}.png`
+                      link.click()
+                    }}
+                    data-testid="button-download-result"
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Download
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setProcessedImageUrl(null)
+                      setCurrentJobId(null)
+                    }}
+                    data-testid="button-clear-result"
+                  >
+                    Clear
+                  </Button>
+                </div>
               </div>
-              <h4 className="font-medium mb-2">No processed images yet</h4>
-              <p className="text-sm text-muted-foreground">
-                Upload an image and add a prompt to get started
-              </p>
-            </Card>
+            ) : (
+              <Card className="p-8 text-center border-dashed">
+                <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                  <Download className="h-8 w-8 text-muted-foreground" />
+                </div>
+                <h4 className="font-medium mb-2">No processed images yet</h4>
+                <p className="text-sm text-muted-foreground">
+                  Upload an image and add a prompt to get started
+                </p>
+              </Card>
+            )}
           </div>
         </div>
       </main>
