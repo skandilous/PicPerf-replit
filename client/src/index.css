@@ -76,6 +76,11 @@
   --chart-4: 35 90% 60%;
   --chart-5: 320 80% 55%;
 
+  /* AI Brand Colors */
+  --ai-accent: 270 100% 65%;
+  --ai-gradient-start: 240 100% 12%;
+  --ai-gradient-end: 270 80% 20%;
+
   --font-sans: Inter, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: Menlo, monospace;
@@ -193,6 +198,11 @@
   --chart-3: 150 60% 65%;
   --chart-4: 35 90% 70%;
   --chart-5: 320 80% 70%;
+
+  /* AI Brand Colors */
+  --ai-accent: 270 100% 65%;
+  --ai-gradient-start: 240 100% 12%;
+  --ai-gradient-end: 270 80% 20%;
 
   --shadow-2xs: 0px 1px 2px 0px hsl(240 10% 3% / 0.30);
   --shadow-xs: 0px 1px 2px 0px hsl(240 10% 3% / 0.40);

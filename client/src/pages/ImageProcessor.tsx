@@ -266,6 +266,90 @@ export default function ImageProcessor() {
               )}
             </Card>
 
+            {/* Professional Template Selector */}
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold mb-2">Professional Templates</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Choose a professional template optimized for specific use cases
+                </p>
+              </div>
+              
+              <div className="grid gap-3">
+                <Card 
+                  className="p-4 cursor-pointer hover-elevate transition-all border-l-4 border-l-ai-accent"
+                  onClick={() => setPrompt("You are an expert e-commerce product photo editor. Given an input product photo, your job is to transform it into a polished, high-quality image ready for online marketplaces like Etsy, Amazon, or Shopify. Follow these steps:\n\nEnhancement – Automatically adjust brightness, contrast, saturation, and sharpness so the product looks vibrant and appealing, but still realistic. Remove any noise or blurriness.\n\nBackground cleanup – Remove the original background completely and replace it with either:\na pure white (#FFFFFF) background for a clean Amazon/Etsy look, OR\na subtle lifestyle background (light room, soft shadows, neutral tones) that makes the product stand out.\n\nProduct isolation – Ensure the product edges are crisp, smooth, and well-defined. No background fragments, reflections, or distractions.\n\nConsistency – Keep product colors true to life. Avoid altering the actual product shape, design, or brand details.\n\nOutput – Deliver a square 1:1 ratio image (minimum 1024x1024) with the product centered and framed to maximize visibility, leaving a small amount of white space around the edges.")}
+                  data-testid="template-ecommerce"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-ai-gradient-start to-ai-accent flex items-center justify-center flex-shrink-0">
+                      <Wand2 className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-semibold">E-commerce Product Photography</h4>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Professional marketplace-ready product photos with background removal, color enhancement, and optimal framing
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card 
+                  className="p-4 cursor-pointer hover-elevate transition-all"
+                  onClick={() => setPrompt("Transform this portrait into a professional headshot. Enhance skin tone naturally while maintaining realistic texture. Improve lighting to create even, flattering illumination. Soften harsh shadows and enhance eye brightness. Remove any distracting background elements and replace with a subtle, professional backdrop. Ensure the subject's clothing appears crisp and well-lit. Maintain natural proportions and facial features. Output should be suitable for LinkedIn, professional websites, or corporate use.")}
+                  data-testid="template-portrait"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center flex-shrink-0">
+                      <Sparkles className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-semibold">Professional Portrait</h4>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Create LinkedIn-ready headshots with enhanced lighting, skin tone, and professional backgrounds
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card 
+                  className="p-4 cursor-pointer hover-elevate transition-all"
+                  onClick={() => setPrompt("Enhance this real estate photo for maximum market appeal. Brighten interior spaces while maintaining natural lighting balance. Enhance architectural details and make rooms appear more spacious. Adjust perspective to show optimal room proportions. Enhance window views and natural light. Remove any clutter or personal items. Ensure walls, floors, and fixtures appear clean and well-maintained. If exterior, enhance landscaping and curb appeal. Colors should be vibrant but realistic for property listings.")}
+                  data-testid="template-realestate"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-teal-500 flex items-center justify-center flex-shrink-0">
+                      <ImageIcon className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-semibold">Real Estate Photography</h4>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Market-ready property photos with enhanced lighting, spaciousness, and architectural details
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card 
+                  className="p-4 cursor-pointer hover-elevate transition-all"
+                  onClick={() => setPrompt("Create a stunning fashion/jewelry photo optimized for high-end retail. Enhance fabric textures and jewelry sparkle while maintaining authentic material appearance. Perfect the lighting to show intricate details and craftsmanship. Remove background distractions and create an elegant, minimalist backdrop. Ensure colors are rich and true-to-life. Highlight the premium quality and fine details of the items. Suitable for luxury brand catalogs, high-end e-commerce, or fashion editorials.")}
+                  data-testid="template-fashion"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center flex-shrink-0">
+                      <Sparkles className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-semibold">Fashion & Jewelry</h4>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Luxury retail photography with enhanced textures, sparkle, and elegant backgrounds
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            </div>
+
             {/* Prompt Input */}
             <div className="space-y-3">
               <label className="text-sm font-medium">Enhancement Prompt</label>
@@ -273,7 +357,7 @@ export default function ImageProcessor() {
                 placeholder="Describe how you want your image enhanced... e.g., 'Remove background and add a luxury marble background' or 'Make the lighting more professional and add subtle shadows'"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                className="min-h-24"
+                className="min-h-32"
                 data-testid="textarea-prompt"
               />
               <div className="flex flex-wrap gap-2">
