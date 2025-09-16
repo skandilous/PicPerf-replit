@@ -44,10 +44,24 @@ export default function ImageProcessor() {
       })
       queryClient.invalidateQueries({ queryKey: ["/api/processing-jobs"] })
     },
-    onError: (error) => {
+    onError: (error: any) => {
+      let title = "Error"
+      let description = "Failed to process image. Please try again."
+      
+      // Handle specific error types from the API
+      if (error.response?.data?.type === 'quota_exceeded') {
+        title = "API Quota Exceeded"
+        description = "The free tier of Gemini has daily and per-minute limits. Please try again in a few minutes or upgrade your API plan for higher limits."
+      } else if (error.response?.data?.type === 'service_unavailable') {
+        title = "Service Unavailable"
+        description = "The image processing service is temporarily unavailable. Please try again later."
+      } else if (error.response?.data?.error) {
+        description = error.response.data.error
+      }
+      
       toast({
-        title: "Error",
-        description: "Failed to process image. Please try again.",
+        title,
+        description,
         variant: "destructive",
       })
     },

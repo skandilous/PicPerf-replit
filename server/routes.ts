@@ -67,15 +67,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
           jobId: job.id,
           processedImageUrl,
         });
-      } catch (processingError) {
+      } catch (processingError: any) {
         console.error('Image processing failed:', processingError);
         
         await storage.updateImageProcessingJob(job.id, {
           status: 'failed',
         });
 
+        // Handle specific Gemini API errors
+        if (processingError.status === 429) {
+          return res.status(429).json({ 
+            error: 'API quota exceeded. The free tier of Gemini has daily and per-minute limits. Please try again later or upgrade your API plan.',
+            type: 'quota_exceeded',
+            jobId: job.id,
+            retryAfter: '60' // seconds
+          });
+        }
+
+        if (processingError.message?.includes('GEMINI_API_KEY')) {
+          return res.status(503).json({ 
+            error: 'Image processing service is not configured properly. Please check API key configuration.',
+            type: 'service_unavailable',
+            jobId: job.id 
+          });
+        }
+
         res.status(500).json({ 
-          error: 'Failed to process image',
+          error: 'Failed to process image. Please try again.',
+          type: 'processing_error',
           jobId: job.id 
         });
       }
