@@ -1,9 +1,16 @@
 import { Button } from "@/components/ui/button"
-import { Moon, Sun, Wand2 } from "lucide-react"
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Moon, Sun, Wand2, LogOut, User as UserIcon } from "lucide-react"
 import { useTheme } from "./ThemeProvider"
+import { useAuth } from "@/hooks/useAuth"
+import type { User } from "@shared/schema"
 
 export default function Header() {
   const { theme, setTheme } = useTheme()
+  const { user, isAuthenticated, isLoading } = useAuth()
+  
+  const typedUser = user as User | undefined
 
   const toggleTheme = () => {
     setTheme(theme === 'light' ? 'dark' : 'light')
@@ -40,12 +47,57 @@ export default function Header() {
           >
             {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </Button>
-          <Button variant="outline" data-testid="button-sign-in">
-            Sign In
-          </Button>
-          <Button className="bg-gradient-to-r from-ai-gradient-start to-ai-gradient-end" data-testid="button-get-started">
-            Get Started
-          </Button>
+          
+          {!isLoading && (
+            isAuthenticated ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="flex items-center gap-2" data-testid="button-user-menu">
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={typedUser?.profileImageUrl || undefined} />
+                      <AvatarFallback>
+                        {typedUser?.firstName?.[0]}{typedUser?.lastName?.[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="hidden md:block">
+                      {typedUser?.firstName} {typedUser?.lastName}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <a href="/profile" className="flex items-center gap-2">
+                      <UserIcon className="h-4 w-4" />
+                      Profile
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <a href="/api/logout" className="flex items-center gap-2">
+                      <LogOut className="h-4 w-4" />
+                      Sign Out
+                    </a>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <>
+                <Button 
+                  variant="outline" 
+                  onClick={() => window.location.href = '/api/login'}
+                  data-testid="button-sign-in"
+                >
+                  Sign In
+                </Button>
+                <Button 
+                  className="bg-gradient-to-r from-ai-gradient-start to-ai-gradient-end" 
+                  onClick={() => window.location.href = '/api/login'}
+                  data-testid="button-get-started"
+                >
+                  Get Started
+                </Button>
+              </>
+            )
+          )}
         </div>
       </div>
     </header>
