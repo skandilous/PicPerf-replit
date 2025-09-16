@@ -2,10 +2,12 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ArrowRight, Upload, Wand2, Download } from "lucide-react"
 import { useState } from "react"
+import { useLocation } from "wouter"
 import heroImage from "@assets/generated_images/Product_photo_AI_transformation_21a64627.png"
 
 export default function HeroSection() {
   const [dragOver, setDragOver] = useState(false)
+  const [, setLocation] = useLocation()
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
@@ -20,11 +22,13 @@ export default function HeroSection() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setDragOver(false)
-    console.log('File dropped - demo functionality')
+    // Navigate to image processor
+    setLocation('/process')
   }
 
   const handleFileSelect = () => {
-    console.log('File selected - demo functionality')
+    // Navigate to image processor
+    setLocation('/process')
   }
 
   return (
@@ -51,7 +55,12 @@ export default function HeroSection() {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-4">
-              <Button size="lg" className="bg-gradient-to-r from-ai-gradient-start to-ai-gradient-end" data-testid="button-start-free-trial">
+              <Button 
+                size="lg" 
+                className="bg-gradient-to-r from-ai-gradient-start to-ai-gradient-end" 
+                onClick={() => setLocation('/process')}
+                data-testid="button-start-free-trial"
+              >
                 Start Free Trial
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
