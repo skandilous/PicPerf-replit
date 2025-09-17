@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Moon, Sun, Wand2, LogOut, User as UserIcon } from "lucide-react"
+import { Moon, Sun, Wand2, LogOut, User as UserIcon, CreditCard } from "lucide-react"
 import { useTheme } from "./ThemeProvider"
 import { useAuth } from "@/hooks/useAuth"
 import type { User } from "@shared/schema"
@@ -66,13 +66,19 @@ export default function Header() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem asChild>
-                    <a href="/profile" className="flex items-center gap-2">
+                    <a href="/profile" className="flex items-center gap-2" data-testid="link-profile">
                       <UserIcon className="h-4 w-4" />
                       Profile
                     </a>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <a href="/api/logout" className="flex items-center gap-2">
+                    <a href="/subscription-billing" className="flex items-center gap-2" data-testid="link-subscription-billing">
+                      <CreditCard className="h-4 w-4" />
+                      Subscription & Billing
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <a href="/api/logout" className="flex items-center gap-2" data-testid="link-logout">
                       <LogOut className="h-4 w-4" />
                       Sign Out
                     </a>

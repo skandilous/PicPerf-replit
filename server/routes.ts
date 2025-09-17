@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
@@ -12,9 +13,7 @@ import sharp from "sharp";
 
 // Initialize Stripe only if key is available
 const stripe = process.env.STRIPE_SECRET_KEY 
-  ? new Stripe(process.env.STRIPE_SECRET_KEY, {
-      apiVersion: '2022-11-15',
-    })
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
   : null;
 
 // Configure multer for file uploads
@@ -186,9 +185,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           expand: ['latest_invoice.payment_intent'],
         });
 
-        // Update user with subscription info
+        // Update user with subscription info (but NOT plan - wait for payment confirmation via webhook)
         await storage.updateUserStripeInfo(userId, customer.id, subscription.id);
-        await storage.updateUserPlan(userId, plan);
+        // Note: Plan will be updated after successful payment via Stripe webhook
 
         const invoice = subscription.latest_invoice as Stripe.Invoice;
         const paymentIntent = (invoice as any).payment_intent;
@@ -204,6 +203,220 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error('Subscription creation error:', error);
       return res.status(500).json({ error: 'Failed to create subscription' });
+    }
+  });
+
+  // Stripe webhook handler for subscription lifecycle events (requires raw body)
+  app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    if (!stripe) {
+      return res.status(503).json({ error: 'Stripe not configured' });
+    }
+
+    const sig = req.headers['stripe-signature'];
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+    if (!webhookSecret) {
+      console.error('STRIPE_WEBHOOK_SECRET not configured');
+      return res.status(400).json({ error: 'Webhook secret not configured' });
+    }
+
+    if (!sig) {
+      return res.status(400).json({ error: 'Missing Stripe signature' });
+    }
+
+    let event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    } catch (err: any) {
+      console.error('Webhook signature verification failed:', err.message);
+      return res.status(400).json({ error: 'Invalid signature' });
+    }
+
+    try {
+      // Handle the event
+      switch (event.type) {
+        case 'customer.subscription.created':
+        case 'customer.subscription.updated':
+          const subscription = event.data.object;
+          if (subscription.status === 'active') {
+            // Find user by customer ID instead of metadata
+            const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id;
+            const user = await storage.getUserByStripeCustomerId(customerId);
+            if (user) {
+              // Determine plan from price ID
+              const priceId = subscription.items.data[0]?.price?.id;
+              let plan = 'free';
+              
+              if (priceId === process.env.STRIPE_STARTER_PRICE_ID) {
+                plan = 'starter';
+              } else if (priceId === process.env.STRIPE_PRO_PRICE_ID) {
+                plan = 'pro';
+              }
+              
+              await storage.updateUserPlan(user.id, plan);
+              console.log(`Updated user ${user.id} to plan ${plan}`);
+            }
+          }
+          break;
+          
+        case 'customer.subscription.deleted':
+          const deletedSubscription = event.data.object;
+          const deletedCustomerId = typeof deletedSubscription.customer === 'string' ? deletedSubscription.customer : deletedSubscription.customer.id;
+          const deletedUser = await storage.getUserByStripeCustomerId(deletedCustomerId);
+          if (deletedUser) {
+            await storage.updateUserPlan(deletedUser.id, 'free');
+            console.log(`Downgraded user ${deletedUser.id} to free plan`);
+          }
+          break;
+          
+        case 'invoice.payment_succeeded':
+          const invoice = event.data.object as any; // Use type assertion for webhook context
+          if (invoice.subscription && invoice.customer_email) {
+            console.log(`Payment succeeded for subscription ${invoice.subscription}`);
+          }
+          break;
+          
+        case 'invoice.payment_failed':
+          const failedInvoice = event.data.object as any; // Use type assertion for webhook context
+          if (failedInvoice.subscription) {
+            console.log(`Payment failed for subscription ${failedInvoice.subscription}`);
+            // Optionally handle failed payments (e.g., notify user, downgrade after grace period)
+          }
+          break;
+          
+        default:
+          console.log(`Unhandled event type ${event.type}`);
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error('Webhook error:', error);
+      res.status(400).json({ error: 'Webhook handler failed' });
+    }
+  });
+
+  // Subscription details (Protected)
+  app.get('/api/subscription/details', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      let subscription = null;
+      if (stripe && user.stripeCustomerId) {
+        try {
+          const subscriptions = await stripe.subscriptions.list({
+            customer: user.stripeCustomerId,
+            status: 'all',
+            limit: 1,
+          });
+          subscription = subscriptions.data[0] || null;
+        } catch (error) {
+          console.error('Error fetching subscription:', error);
+        }
+      }
+
+      // Get usage data
+      const currentDate = new Date();
+      const periodStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+      const periodEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+      
+      const planKey = (user.plan?.toUpperCase() || 'FREE') as keyof typeof PRICING_TIERS;
+      const currentTier = PRICING_TIERS[planKey] || PRICING_TIERS.FREE;
+      
+      res.json({
+        subscription,
+        usage: {
+          count: user.usageCount || 0,
+          limit: currentTier.monthlyCredits,
+          periodStart: periodStart.toISOString(),
+          periodEnd: periodEnd.toISOString()
+        }
+      });
+    } catch (error) {
+      console.error('Error fetching subscription details:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // Create Stripe billing portal session (Protected)
+  app.post('/api/create-billing-portal-session', isAuthenticated, async (req: any, res) => {
+    if (!stripe) {
+      return res.status(503).json({ error: 'Stripe not configured' });
+    }
+
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || !user.stripeCustomerId) {
+        return res.status(400).json({ error: 'No billing information found. Please create a subscription first.' });
+      }
+
+      const portalSession = await stripe.billingPortal.sessions.create({
+        customer: user.stripeCustomerId,
+        return_url: `${req.protocol}://${req.get('host')}/subscription-billing`,
+      });
+
+      res.json({ url: portalSession.url });
+    } catch (error) {
+      console.error('Error creating billing portal session:', error);
+      res.status(500).json({ error: 'Failed to create billing portal session' });
+    }
+  });
+
+  // Update subscription (Protected)
+  app.post('/api/update-subscription', isAuthenticated, async (req: any, res) => {
+    if (!stripe) {
+      return res.status(503).json({ error: 'Stripe not configured' });
+    }
+
+    try {
+      const userId = req.user.claims.sub;
+      const { plan } = req.body;
+      
+      if (!plan || !['free', 'starter', 'pro'].includes(plan)) {
+        return res.status(400).json({ error: 'Invalid plan' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      // If downgrading to free, cancel existing subscription
+      if (plan === 'free') {
+        if (user.stripeCustomerId) {
+          const subscriptions = await stripe.subscriptions.list({
+            customer: user.stripeCustomerId,
+            status: 'active',
+          });
+
+          for (const subscription of subscriptions.data) {
+            await stripe.subscriptions.update(subscription.id, {
+              cancel_at_period_end: true,
+            });
+          }
+        }
+
+        // Update user plan to free
+        await storage.updateUserPlan(userId, 'free');
+        return res.json({ success: true, message: 'Scheduled downgrade to free plan at period end' });
+      }
+
+      // For paid plans, redirect to subscription creation
+      res.json({ 
+        success: false, 
+        redirectToCheckout: true,
+        message: 'Please use the subscription creation flow for upgrades' 
+      });
+      
+    } catch (error) {
+      console.error('Error updating subscription:', error);
+      res.status(500).json({ error: 'Failed to update subscription' });
     }
   });
 
