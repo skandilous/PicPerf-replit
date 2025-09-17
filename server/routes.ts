@@ -16,14 +16,6 @@ const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
   : null;
 
-// Debug logging for Stripe configuration
-console.log('Stripe configuration:', {
-  hasStripeKey: !!process.env.STRIPE_SECRET_KEY,
-  keyPrefix: process.env.STRIPE_SECRET_KEY?.substring(0, 7) + '...',
-  hasStarterPrice: !!process.env.STRIPE_STARTER_PRICE_ID,
-  hasProPrice: !!process.env.STRIPE_PRO_PRICE_ID,
-  stripeInitialized: !!stripe
-});
 
 // Configure multer for file uploads
 const upload = multer({ 
