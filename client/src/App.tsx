@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { useAuth } from "@/hooks/useAuth";
+import Header from "@/components/Header";
 import LandingPage from "@/pages/LandingPage";
 import ImageProcessor from "@/pages/ImageProcessor";
 import Subscribe from "@/pages/Subscribe";
@@ -52,8 +53,11 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="light" storageKey="picperf-theme">
         <TooltipProvider>
-          <Toaster />
-          <Router />
+          <div className="min-h-screen bg-background">
+            <Header />
+            <Router />
+            <Toaster />
+          </div>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

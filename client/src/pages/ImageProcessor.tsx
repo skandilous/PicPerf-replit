@@ -8,8 +8,7 @@ import { Progress } from "@/components/ui/progress"
 import { useToast } from "@/hooks/use-toast"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { queryClient, apiRequest } from "@/lib/queryClient"
-import { Upload, Wand2, Download, ArrowLeft, Sparkles, ImageIcon, Loader2, Lock } from "lucide-react"
-import { Link } from "wouter"
+import { Upload, Wand2, Download, Sparkles, ImageIcon, Loader2, Lock } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 import type { ImageProcessingJob, User } from "@shared/schema"
 
@@ -205,28 +204,6 @@ export default function ImageProcessor() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b">
-        <div className="container max-w-6xl mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link href="/">
-                <Button variant="ghost" size="sm" data-testid="button-back-home">
-                  <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Home
-                </Button>
-              </Link>
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-r from-ai-gradient-start to-ai-accent flex items-center justify-center">
-                  <Sparkles className="h-4 w-4 text-white" />
-                </div>
-                <h1 className="text-xl font-bold">PicPerf.ai Studio</h1>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
       {/* Main Content */}
       <main className="container max-w-6xl mx-auto px-6 py-8">
         <div className="grid lg:grid-cols-2 gap-8">
