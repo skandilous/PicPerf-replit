@@ -456,54 +456,63 @@ export default function ImageProcessor() {
             </div>
 
             {/* Results */}
-            {processedImageUrl ? (
-              <div className="space-y-4">
-                <Card className="overflow-hidden">
-                  <img 
-                    src={processedImageUrl} 
-                    alt="Processed result"
-                    className="w-full h-auto"
-                    data-testid="img-processed-result"
-                  />
-                </Card>
-                <div className="flex gap-3">
-                  <Button 
-                    size="lg" 
-                    className="flex-1"
-                    onClick={() => {
-                      const link = document.createElement('a')
-                      link.href = processedImageUrl
-                      link.download = `processed-${Date.now()}.png`
-                      link.click()
-                    }}
-                    data-testid="button-download-result"
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    Download
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => {
-                      setProcessedImageUrl(null)
-                      setCurrentJobId(null)
-                    }}
-                    data-testid="button-clear-result"
-                  >
-                    Clear
-                  </Button>
+            <Card className={`p-8 border-2 transition-all duration-200 ${
+              processedImageUrl ? 'border-solid border-border' : 'border-dashed border-border'
+            }`}>
+              {processedImageUrl ? (
+                <div className="space-y-4">
+                  <div className="rounded-lg overflow-hidden border">
+                    <img 
+                      src={processedImageUrl} 
+                      alt="Processed result"
+                      className="w-full h-auto"
+                      data-testid="img-processed-result"
+                    />
+                  </div>
+                  <div className="flex gap-3">
+                    <Button 
+                      size="lg" 
+                      className="flex-1"
+                      onClick={() => {
+                        const link = document.createElement('a')
+                        link.href = processedImageUrl
+                        link.download = `processed-${Date.now()}.png`
+                        link.click()
+                      }}
+                      data-testid="button-download-result"
+                    >
+                      <Download className="h-4 w-4 mr-2" />
+                      Download
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        setProcessedImageUrl(null)
+                        setCurrentJobId(null)
+                      }}
+                      data-testid="button-clear-result"
+                    >
+                      Clear
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <Card className="p-8 text-center border-dashed">
-                <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                  <Download className="h-8 w-8 text-muted-foreground" />
+              ) : (
+                <div className="text-center space-y-4">
+                  <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+                    <Download className="h-8 w-8 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-lg mb-2">No processed images yet</h4>
+                    <p className="text-muted-foreground mb-4">
+                      Upload an image and add a prompt to get started
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Your enhanced images will appear here
+                    </p>
+                  </div>
                 </div>
-                <h4 className="font-medium mb-2">No processed images yet</h4>
-                <p className="text-sm text-muted-foreground">
-                  Upload an image and add a prompt to get started
-                </p>
-              </Card>
-            )}
+              )}
+            </Card>
 
             {/* Platform-Specific Optimization (Premium) */}
             <div className="space-y-4">
