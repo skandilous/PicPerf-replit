@@ -369,125 +369,6 @@ export default function ImageProcessor() {
                 </Card>
               </div>
 
-              {/* Platform-Specific Templates (Premium) */}
-              <div className="space-y-4 pt-4 border-t">
-                <div>
-                  <h3 className="text-lg font-semibold mb-2">Platform-Specific Optimization</h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Auto-resize and optimize for specific marketplace requirements
-                  </p>
-                </div>
-                
-                <div className="grid gap-3">
-                  <Card 
-                    className={`p-4 transition-all border-l-4 border-l-emerald-500 ${
-                      hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
-                    }`}
-                    onClick={() => handlePremiumFeatureClick(
-                      "Amazon marketplace optimization",
-                      "Amazon Marketplace",
-                      "platform_template_amazon"
-                    )}
-                    data-testid="template-amazon"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-yellow-500 flex items-center justify-center flex-shrink-0">
-                        {hasPremiumAccess ? (
-                          <Wand2 className="h-5 w-5 text-white" />
-                        ) : (
-                          <Lock className="h-5 w-5 text-white" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-semibold">Amazon Marketplace</h4>
-                          <Badge variant="secondary" className="text-xs">
-                            {hasPremiumAccess ? 'Premium' : 'Locked'}
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {hasPremiumAccess 
-                            ? "2000x2000px, white background, 80-85% product fill, optimized for Amazon's guidelines"
-                            : "Upgrade to Starter or Pro to unlock Amazon marketplace optimization"
-                          }
-                        </p>
-                      </div>
-                    </div>
-                  </Card>
-
-                  <Card 
-                    className={`p-4 transition-all border-l-4 border-l-pink-500 ${
-                      hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
-                    }`}
-                    onClick={() => handlePremiumFeatureClick(
-                      "Etsy marketplace optimization",
-                      "Etsy Marketplace",
-                      "platform_template_etsy"
-                    )}
-                    data-testid="template-etsy"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center flex-shrink-0">
-                        {hasPremiumAccess ? (
-                          <Sparkles className="h-5 w-5 text-white" />
-                        ) : (
-                          <Lock className="h-5 w-5 text-white" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-semibold">Etsy Marketplace</h4>
-                          <Badge variant="secondary" className="text-xs">
-                            {hasPremiumAccess ? 'Premium' : 'Locked'}
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {hasPremiumAccess 
-                            ? "2000x2000px, lifestyle backgrounds, artisanal aesthetic, warm and inviting feel"
-                            : "Upgrade to Starter or Pro to unlock Etsy marketplace optimization"
-                          }
-                        </p>
-                      </div>
-                    </div>
-                  </Card>
-
-                  <Card 
-                    className={`p-4 transition-all border-l-4 border-l-purple-500 ${
-                      hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
-                    }`}
-                    onClick={() => handlePremiumFeatureClick(
-                      "Instagram social optimization",
-                      "Instagram Social",
-                      "platform_template_instagram"
-                    )}
-                    data-testid="template-instagram"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center flex-shrink-0">
-                        {hasPremiumAccess ? (
-                          <ImageIcon className="h-5 w-5 text-white" />
-                        ) : (
-                          <Lock className="h-5 w-5 text-white" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-semibold">Instagram Social</h4>
-                          <Badge variant="secondary" className="text-xs">
-                            {hasPremiumAccess ? 'Premium' : 'Locked'}
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {hasPremiumAccess 
-                            ? "1080x1080px, trendy backgrounds, mobile-optimized, high engagement design"
-                            : "Upgrade to Starter or Pro to unlock Instagram optimization"
-                          }
-                        </p>
-                      </div>
-                    </div>
-                  </Card>
-                </div>
-              </div>
             </div>
 
             {/* Prompt Input */}
@@ -623,6 +504,126 @@ export default function ImageProcessor() {
                 </p>
               </Card>
             )}
+
+            {/* Platform-Specific Optimization (Premium) */}
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold mb-2">Platform-Specific Optimization</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Auto-resize and optimize for specific marketplace requirements
+                </p>
+              </div>
+              
+              <div className="grid gap-3">
+                <Card 
+                  className={`p-4 transition-all border-l-4 border-l-emerald-500 ${
+                    hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
+                  }`}
+                  onClick={() => handlePremiumFeatureClick(
+                    "Amazon marketplace optimization",
+                    "Amazon Marketplace",
+                    "platform_template_amazon"
+                  )}
+                  data-testid="template-amazon"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-yellow-500 flex items-center justify-center flex-shrink-0">
+                      {hasPremiumAccess ? (
+                        <Wand2 className="h-5 w-5 text-white" />
+                      ) : (
+                        <Lock className="h-5 w-5 text-white" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-semibold">Amazon Marketplace</h4>
+                        <Badge variant="secondary" className="text-xs">
+                          {hasPremiumAccess ? 'Premium' : 'Locked'}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {hasPremiumAccess 
+                          ? "2000x2000px, white background, 80-85% product fill, optimized for Amazon's guidelines"
+                          : "Upgrade to Starter or Pro to unlock Amazon marketplace optimization"
+                        }
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card 
+                  className={`p-4 transition-all border-l-4 border-l-pink-500 ${
+                    hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
+                  }`}
+                  onClick={() => handlePremiumFeatureClick(
+                    "Etsy marketplace optimization",
+                    "Etsy Marketplace",
+                    "platform_template_etsy"
+                  )}
+                  data-testid="template-etsy"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center flex-shrink-0">
+                      {hasPremiumAccess ? (
+                        <Sparkles className="h-5 w-5 text-white" />
+                      ) : (
+                        <Lock className="h-5 w-5 text-white" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-semibold">Etsy Marketplace</h4>
+                        <Badge variant="secondary" className="text-xs">
+                          {hasPremiumAccess ? 'Premium' : 'Locked'}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {hasPremiumAccess 
+                          ? "2000x2000px, lifestyle backgrounds, artisanal aesthetic, warm and inviting feel"
+                          : "Upgrade to Starter or Pro to unlock Etsy marketplace optimization"
+                        }
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card 
+                  className={`p-4 transition-all border-l-4 border-l-purple-500 ${
+                    hasPremiumAccess ? 'cursor-pointer hover-elevate' : 'opacity-60 cursor-not-allowed'
+                  }`}
+                  onClick={() => handlePremiumFeatureClick(
+                    "Instagram social optimization",
+                    "Instagram Social",
+                    "platform_template_instagram"
+                  )}
+                  data-testid="template-instagram"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center flex-shrink-0">
+                      {hasPremiumAccess ? (
+                        <ImageIcon className="h-5 w-5 text-white" />
+                      ) : (
+                        <Lock className="h-5 w-5 text-white" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-semibold">Instagram Social</h4>
+                        <Badge variant="secondary" className="text-xs">
+                          {hasPremiumAccess ? 'Premium' : 'Locked'}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {hasPremiumAccess 
+                          ? "1080x1080px, trendy backgrounds, mobile-optimized, high engagement design"
+                          : "Upgrade to Starter or Pro to unlock Instagram optimization"
+                        }
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            </div>
           </div>
         </div>
       </main>
