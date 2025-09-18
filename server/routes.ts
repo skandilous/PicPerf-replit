@@ -215,6 +215,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } catch (stripeError: any) {
         console.error('Stripe error:', stripeError);
+        
+        // Handle specific Stripe errors with helpful messages
+        if (stripeError.type === 'StripeInvalidRequestError') {
+          if (stripeError.code === 'resource_missing' && stripeError.param?.includes('price')) {
+            return res.status(500).json({ 
+              error: 'Subscription service configuration error. Please contact support.',
+              type: 'service_configuration_error',
+              details: 'Invalid price configuration'
+            });
+          }
+        }
+        
         return res.status(400).json({ error: stripeError.message });
       }
     } catch (error: any) {
