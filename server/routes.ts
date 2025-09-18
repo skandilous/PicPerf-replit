@@ -20,6 +20,9 @@ const stripe = process.env.STRIPE_SECRET_KEY
 let resolvedPrices: { starter: string | null, pro: string | null } = { starter: null, pro: null };
 let billingEnabled = false;
 
+// Create reverse mapping for webhook price ID lookup
+const priceIdToPlans = new Map<string, string>();
+
 async function validateStripeConfig() {
   if (!stripe) {
     console.log('Stripe not configured - billing features disabled');
@@ -102,6 +105,16 @@ async function validateStripeConfig() {
     }
 
     billingEnabled = !!(resolvedPrices.starter && resolvedPrices.pro);
+    
+    // Build reverse mapping for webhook
+    priceIdToPlans.clear();
+    if (resolvedPrices.starter) {
+      priceIdToPlans.set(resolvedPrices.starter, 'starter');
+    }
+    if (resolvedPrices.pro) {
+      priceIdToPlans.set(resolvedPrices.pro, 'pro');
+    }
+    
     if (billingEnabled) {
       console.log('✓ Stripe configuration valid - billing enabled');
     } else {
@@ -183,11 +196,108 @@ async function applyPremiumOptimizations(imageBuffer: Buffer, feature: string): 
   }
 }
 
+// Register webhook route separately before body parsers
+async function registerWebhookRoute(app: Express): Promise<void> {
+  // Stripe webhook handler for subscription lifecycle events (requires raw body)
+  app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    if (!stripe) {
+      return res.status(503).json({ error: 'Stripe not configured' });
+    }
+
+    const sig = req.headers['stripe-signature'];
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+    if (!webhookSecret) {
+      console.error('STRIPE_WEBHOOK_SECRET not configured');
+      return res.status(400).json({ error: 'Webhook secret not configured' });
+    }
+
+    if (!sig) {
+      return res.status(400).json({ error: 'Missing Stripe signature' });
+    }
+
+    let event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    } catch (err: any) {
+      console.error('Webhook signature verification failed:', err.message);
+      return res.status(400).json({ error: 'Invalid signature' });
+    }
+
+    try {
+      // Handle the event
+      switch (event.type) {
+        case 'customer.subscription.created':
+        case 'customer.subscription.updated':
+          const subscription = event.data.object;
+          if (subscription.status === 'active') {
+            // Find user by customer ID instead of metadata
+            const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id;
+            const user = await storage.getUserByStripeCustomerId(customerId);
+            if (user) {
+              // Determine plan from price ID using resolved price map
+              const priceId = subscription.items.data[0]?.price?.id;
+              let plan = 'free';
+              
+              if (priceId && priceIdToPlans.has(priceId)) {
+                plan = priceIdToPlans.get(priceId)!;
+              }
+              
+              await storage.updateUserPlan(user.id, plan);
+              console.log(`Updated user ${user.id} to plan ${plan}`);
+            }
+          }
+          break;
+          
+        case 'customer.subscription.deleted':
+          const deletedSubscription = event.data.object;
+          const deletedCustomerId = typeof deletedSubscription.customer === 'string' ? deletedSubscription.customer : deletedSubscription.customer.id;
+          const deletedUser = await storage.getUserByStripeCustomerId(deletedCustomerId);
+          if (deletedUser) {
+            await storage.updateUserPlan(deletedUser.id, 'free');
+            console.log(`Downgraded user ${deletedUser.id} to free plan`);
+          }
+          break;
+          
+        case 'invoice.payment_succeeded':
+          const invoice = event.data.object as any; // Use type assertion for webhook context
+          if (invoice.subscription && invoice.customer_email) {
+            console.log(`Payment succeeded for subscription ${invoice.subscription}`);
+          }
+          break;
+          
+        case 'invoice.payment_failed':
+          const failedInvoice = event.data.object as any; // Use type assertion for webhook context
+          if (failedInvoice.subscription) {
+            console.log(`Payment failed for subscription ${failedInvoice.subscription}`);
+            // Optionally handle failed payments (e.g., notify user, downgrade after grace period)
+          }
+          break;
+          
+        default:
+          console.log(`Unhandled event type ${event.type}`);
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error('Webhook error:', error);
+      res.status(400).json({ error: 'Webhook handler failed' });
+    }
+  });
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Validate Stripe configuration at startup
   if (stripe) {
     await validateStripeConfig();
   }
+
+  // Register webhook route BEFORE body parsers to preserve raw body for signature verification
+  await registerWebhookRoute(app);
+  
+  // Apply body parsers after webhook route
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
 
   // Set up authentication
   await setupAuth(app);
@@ -375,94 +485,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Stripe webhook handler for subscription lifecycle events (requires raw body)
-  app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
-    if (!stripe) {
-      return res.status(503).json({ error: 'Stripe not configured' });
-    }
-
-    const sig = req.headers['stripe-signature'];
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-    if (!webhookSecret) {
-      console.error('STRIPE_WEBHOOK_SECRET not configured');
-      return res.status(400).json({ error: 'Webhook secret not configured' });
-    }
-
-    if (!sig) {
-      return res.status(400).json({ error: 'Missing Stripe signature' });
-    }
-
-    let event;
-    try {
-      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
-    } catch (err: any) {
-      console.error('Webhook signature verification failed:', err.message);
-      return res.status(400).json({ error: 'Invalid signature' });
-    }
-
-    try {
-      // Handle the event
-      switch (event.type) {
-        case 'customer.subscription.created':
-        case 'customer.subscription.updated':
-          const subscription = event.data.object;
-          if (subscription.status === 'active') {
-            // Find user by customer ID instead of metadata
-            const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id;
-            const user = await storage.getUserByStripeCustomerId(customerId);
-            if (user) {
-              // Determine plan from price ID
-              const priceId = subscription.items.data[0]?.price?.id;
-              let plan = 'free';
-              
-              if (priceId === process.env.STRIPE_STARTER_PRICE_ID) {
-                plan = 'starter';
-              } else if (priceId === process.env.STRIPE_PRO_PRICE_ID) {
-                plan = 'pro';
-              }
-              
-              await storage.updateUserPlan(user.id, plan);
-              console.log(`Updated user ${user.id} to plan ${plan}`);
-            }
-          }
-          break;
-          
-        case 'customer.subscription.deleted':
-          const deletedSubscription = event.data.object;
-          const deletedCustomerId = typeof deletedSubscription.customer === 'string' ? deletedSubscription.customer : deletedSubscription.customer.id;
-          const deletedUser = await storage.getUserByStripeCustomerId(deletedCustomerId);
-          if (deletedUser) {
-            await storage.updateUserPlan(deletedUser.id, 'free');
-            console.log(`Downgraded user ${deletedUser.id} to free plan`);
-          }
-          break;
-          
-        case 'invoice.payment_succeeded':
-          const invoice = event.data.object as any; // Use type assertion for webhook context
-          if (invoice.subscription && invoice.customer_email) {
-            console.log(`Payment succeeded for subscription ${invoice.subscription}`);
-          }
-          break;
-          
-        case 'invoice.payment_failed':
-          const failedInvoice = event.data.object as any; // Use type assertion for webhook context
-          if (failedInvoice.subscription) {
-            console.log(`Payment failed for subscription ${failedInvoice.subscription}`);
-            // Optionally handle failed payments (e.g., notify user, downgrade after grace period)
-          }
-          break;
-          
-        default:
-          console.log(`Unhandled event type ${event.type}`);
-      }
-
-      res.json({ received: true });
-    } catch (error) {
-      console.error('Webhook error:', error);
-      res.status(400).json({ error: 'Webhook handler failed' });
-    }
-  });
 
   // Subscription details (Protected)
   app.get('/api/subscription/details', isAuthenticated, async (req: any, res) => {

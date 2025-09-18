@@ -3,8 +3,8 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+// Note: Stripe webhook route is registered before body parsers in registerRoutes()
+// to ensure raw body access for signature verification
 
 app.use((req, res, next) => {
   const start = Date.now();
