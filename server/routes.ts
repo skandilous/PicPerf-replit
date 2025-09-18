@@ -220,8 +220,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!billingEnabled || !resolvedPrices.starter || !resolvedPrices.pro) {
         return res.status(503).json({ 
           error: 'Payment processing is temporarily unavailable. Please contact support.',
-          type: 'service_configuration_error',
-          details: 'Stripe price configuration invalid'
+          type: 'service_configuration_error'
         });
       }
 
@@ -246,13 +245,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (subscription.latest_invoice && typeof subscription.latest_invoice === 'object') {
           const invoice = subscription.latest_invoice as Stripe.Invoice;
           const paymentIntent = (invoice as any).payment_intent;
-          if (paymentIntent && typeof paymentIntent === 'object') {
+          if (paymentIntent && typeof paymentIntent === 'object' && paymentIntent.client_secret) {
             return res.json({
               subscriptionId: subscription.id,
               clientSecret: paymentIntent.client_secret,
             });
           }
         }
+        
+        // If we reach here, the subscription exists but has no valid payment intent
+        console.error('Existing subscription found but missing payment intent or client_secret');
+        return res.status(503).json({
+          error: 'Payment processing is temporarily unavailable. Please contact support.',
+          type: 'service_configuration_error'
+        });
       }
 
       if (!user.email || !user.firstName) {
@@ -298,6 +304,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           pro: resolvedPrices.pro
         };
 
+        // Final defensive check: ensure we have a valid price ID
+        if (!priceMap[plan as keyof typeof priceMap]) {
+          return res.status(503).json({
+            error: 'Payment processing is temporarily unavailable. Please contact support.',
+            type: 'service_configuration_error'
+          });
+        }
+
         // Create subscription
         const subscription = await stripe.subscriptions.create({
           customer: customer.id,
@@ -315,6 +329,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const invoice = subscription.latest_invoice as Stripe.Invoice;
         const paymentIntent = (invoice as any).payment_intent;
 
+        // Defensive check: ensure PaymentIntent exists and has client_secret
+        if (!paymentIntent || !paymentIntent.client_secret) {
+          console.error('Subscription created but missing payment intent or client_secret');
+          return res.status(503).json({
+            error: 'Payment processing is temporarily unavailable. Please contact support.',
+            type: 'service_configuration_error'
+          });
+        }
+
         res.json({
           subscriptionId: subscription.id,
           clientSecret: paymentIntent.client_secret,
@@ -322,18 +345,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (stripeError: any) {
         console.error('Stripe error:', stripeError);
         
+        // Handle TypeErrors related to client_secret access
+        if (stripeError instanceof TypeError && stripeError.message.includes('client_secret')) {
+          return res.status(503).json({
+            error: 'Payment processing is temporarily unavailable. Please contact support.',
+            type: 'service_configuration_error'
+          });
+        }
+        
         // Handle specific Stripe errors with helpful messages
         if (stripeError.type === 'StripeInvalidRequestError') {
           if (stripeError.code === 'resource_missing' && stripeError.param?.includes('price')) {
-            return res.status(500).json({ 
-              error: 'Subscription service configuration error. Please contact support.',
-              type: 'service_configuration_error',
-              details: 'Invalid price configuration'
+            return res.status(503).json({ 
+              error: 'Payment processing is temporarily unavailable. Please contact support.',
+              type: 'service_configuration_error'
             });
           }
         }
         
-        return res.status(400).json({ error: stripeError.message });
+        // Generic error handling - don't expose internal Stripe error messages
+        return res.status(502).json({ 
+          error: 'Payment processing service is temporarily unavailable. Please contact support.',
+          type: 'external_service_error'
+        });
       }
     } catch (error: any) {
       console.error('Subscription creation error:', error);
