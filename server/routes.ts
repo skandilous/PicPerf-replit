@@ -16,6 +16,105 @@ const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
   : null;
 
+// Validate and resolve Stripe price IDs at startup
+let resolvedPrices: { starter: string | null, pro: string | null } = { starter: null, pro: null };
+let billingEnabled = false;
+
+async function validateStripeConfig() {
+  if (!stripe) {
+    console.log('Stripe not configured - billing features disabled');
+    return;
+  }
+
+  try {
+    const starterEnv = process.env.STRIPE_STARTER_PRICE_ID;
+    const proEnv = process.env.STRIPE_PRO_PRICE_ID;
+
+    if (!starterEnv || !proEnv) {
+      console.error('Missing Stripe price IDs - billing features disabled');
+      return;
+    }
+
+    // Resolve starter price ID
+    if (starterEnv.startsWith('price_')) {
+      try {
+        await stripe.prices.retrieve(starterEnv);
+        resolvedPrices.starter = starterEnv;
+        console.log('✓ Starter price ID validated');
+      } catch (error) {
+        console.error(`✗ Invalid starter price ID ${starterEnv}`);
+      }
+    } else if (starterEnv.startsWith('prod_')) {
+      console.log(`Resolving starter product ID ${starterEnv} to price ID...`);
+      try {
+        const prices = await stripe.prices.list({
+          product: starterEnv,
+          active: true,
+          type: 'recurring',
+          limit: 10
+        });
+        const monthlyPrice = prices.data.find(p => 
+          p.recurring?.interval === 'month' && 
+          p.currency === 'usd'
+        );
+        if (monthlyPrice) {
+          resolvedPrices.starter = monthlyPrice.id;
+          console.log(`✓ Starter price resolved to ${monthlyPrice.id}`);
+        } else {
+          console.error(`✗ No monthly USD price found for product ${starterEnv}`);
+        }
+      } catch (error) {
+        console.error(`✗ Failed to resolve starter product ID: ${error}`);
+      }
+    }
+
+    // Resolve pro price ID
+    if (proEnv.startsWith('price_')) {
+      try {
+        await stripe.prices.retrieve(proEnv);
+        resolvedPrices.pro = proEnv;
+        console.log('✓ Pro price ID validated');
+      } catch (error) {
+        console.error(`✗ Invalid pro price ID ${proEnv}`);
+      }
+    } else if (proEnv.startsWith('prod_')) {
+      console.log(`Resolving pro product ID ${proEnv} to price ID...`);
+      try {
+        const prices = await stripe.prices.list({
+          product: proEnv,
+          active: true,
+          type: 'recurring',
+          limit: 10
+        });
+        const monthlyPrice = prices.data.find(p => 
+          p.recurring?.interval === 'month' && 
+          p.currency === 'usd'
+        );
+        if (monthlyPrice) {
+          resolvedPrices.pro = monthlyPrice.id;
+          console.log(`✓ Pro price resolved to ${monthlyPrice.id}`);
+        } else {
+          console.error(`✗ No monthly USD price found for product ${proEnv}`);
+        }
+      } catch (error) {
+        console.error(`✗ Failed to resolve pro product ID: ${error}`);
+      }
+    }
+
+    billingEnabled = !!(resolvedPrices.starter && resolvedPrices.pro);
+    if (billingEnabled) {
+      console.log('✓ Stripe configuration valid - billing enabled');
+    } else {
+      console.error('✗ Stripe configuration invalid - billing disabled');
+      console.error('Please provide valid Stripe price IDs (starting with price_) for STRIPE_STARTER_PRICE_ID and STRIPE_PRO_PRICE_ID');
+    }
+
+  } catch (error) {
+    console.error('Failed to validate Stripe configuration:', error);
+    billingEnabled = false;
+  }
+}
+
 
 // Configure multer for file uploads
 const upload = multer({ 
@@ -85,6 +184,11 @@ async function applyPremiumOptimizations(imageBuffer: Buffer, feature: string): 
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Validate Stripe configuration at startup
+  if (stripe) {
+    await validateStripeConfig();
+  }
+
   // Set up authentication
   await setupAuth(app);
 
@@ -109,6 +213,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(503).json({ 
           error: 'Payment processing service is currently unavailable. Please contact support.',
           type: 'service_unavailable'
+        });
+      }
+
+      // Check if billing is properly configured
+      if (!billingEnabled || !resolvedPrices.starter || !resolvedPrices.pro) {
+        return res.status(503).json({ 
+          error: 'Payment processing is temporarily unavailable. Please contact support.',
+          type: 'service_configuration_error',
+          details: 'Stripe price configuration invalid'
         });
       }
 
@@ -178,18 +291,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           user = await storage.updateUserStripeInfo(userId, customer.id, '') || user;
         }
 
-        // Validate required Stripe price IDs
-        if (!process.env.STRIPE_STARTER_PRICE_ID || !process.env.STRIPE_PRO_PRICE_ID) {
-          return res.status(500).json({ 
-            error: 'Subscription service not properly configured. Please contact support.',
-            type: 'service_configuration_error'
-          });
-        }
 
-        // Map plan to price IDs from environment
+        // Map plan to resolved price IDs
         const priceMap = {
-          starter: process.env.STRIPE_STARTER_PRICE_ID,
-          pro: process.env.STRIPE_PRO_PRICE_ID
+          starter: resolvedPrices.starter,
+          pro: resolvedPrices.pro
         };
 
         // Create subscription
