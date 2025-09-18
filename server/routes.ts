@@ -237,12 +237,14 @@ async function registerWebhookRoute(app: Express): Promise<void> {
             if (user) {
               // Determine plan from price ID using resolved price map
               const priceId = subscription.items.data[0]?.price?.id;
-              let plan = 'free';
               
-              if (priceId && priceIdToPlans.has(priceId)) {
-                plan = priceIdToPlans.get(priceId)!;
+              // Guard against billing disabled or unknown price IDs to prevent unintentional downgrades
+              if (!billingEnabled || !priceId || !priceIdToPlans.has(priceId)) {
+                console.log(`Skipping plan update - billing disabled or unknown price ID: ${priceId}`);
+                break;
               }
               
+              const plan = priceIdToPlans.get(priceId)!;
               await storage.updateUserPlan(user.id, plan);
               console.log(`Updated user ${user.id} to plan ${plan}`);
             }
