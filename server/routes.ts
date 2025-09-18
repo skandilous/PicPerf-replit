@@ -549,23 +549,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'No billing information found. Please create a subscription first.' });
       }
 
+      let customer;
       try {
-        const portalSession = await stripe.billingPortal.sessions.create({
-          customer: user.stripeCustomerId,
-          return_url: `${req.protocol}://${req.get('host')}/subscription-billing`,
-        });
-
-        res.json({ url: portalSession.url });
-      } catch (stripeError: any) {
-        // If customer doesn't exist, provide a helpful error message
-        if (stripeError.type === 'StripeInvalidRequestError' && stripeError.code === 'resource_missing') {
-          console.log(`Stripe customer ${user.stripeCustomerId} not found for billing portal`);
-          return res.status(400).json({ 
-            error: 'Your billing information is outdated. Please create a new subscription to access billing management.' 
+        // First, try to retrieve the existing customer
+        customer = await stripe.customers.retrieve(user.stripeCustomerId);
+      } catch (error: any) {
+        // If customer doesn't exist, create a new one
+        if (error.type === 'StripeInvalidRequestError' && error.code === 'resource_missing') {
+          console.log(`Stripe customer ${user.stripeCustomerId} not found for billing portal, creating new customer`);
+          
+          if (!user.email || !user.firstName) {
+            return res.status(400).json({ error: 'User profile incomplete. Please update your profile to access billing.' });
+          }
+          
+          customer = await stripe.customers.create({
+            email: user.email,
+            name: `${user.firstName} ${user.lastName || ''}`.trim(),
           });
+          
+          // Update user with new Stripe customer ID
+          await storage.updateUserStripeInfo(userId, customer.id, '');
+        } else {
+          throw error; // Re-throw other errors
         }
-        throw stripeError; // Re-throw other Stripe errors
       }
+      
+      const portalSession = await stripe.billingPortal.sessions.create({
+        customer: customer.id,
+        return_url: `${req.protocol}://${req.get('host')}/subscription-billing`,
+      });
+
+      res.json({ url: portalSession.url });
 
     } catch (error) {
       console.error('Error creating billing portal session:', error);
